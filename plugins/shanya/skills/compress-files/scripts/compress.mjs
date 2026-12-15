@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// Local Shanya desktop adapter. No network, shell, package installation or in-place edits.
+// Standalone Shanya runtime. No shell, desktop application or in-place edits.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawnSync } from 'node:child_process';
+import { prepare, runJob } from './runtime.mjs';
 
 const formats = new Map([['.png', 'png'], ['.jpg', 'jpeg'], ['.jpeg', 'jpeg'],
   ['.webp', 'webp'], ['.pdf', 'pdf']]);
 const targets = { balanced: { png: 70, webp: 90, jpeg: 40 }, lossless: {}, extreme: { png: 90, webp: 97 } };
 const runFolder = /^Shanya-[a-zA-Z0-9]{6}$/;
-const usage = 'Use --check, or --output DIR [--quality balanced|lossless|extreme] [--max-bytes N] [--app EXE] -- FILE_OR_DIRECTORY ...';
+const usage = 'Use --check [--offline] or --update, or [--offline] --output DIR [--quality balanced|lossless|extreme] [--max-bytes N] -- FILE_OR_DIRECTORY ...';
 
 function options(args) {
   const opt = { quality: 'balanced', inputs: [] };
@@ -17,11 +17,13 @@ function options(args) {
     const key = args.shift();
     if (key === '--') { opt.inputs = args; break; }
     if (key === '--check') { opt.check = true; continue; }
-    if (!['--output', '--app', '--quality', '--max-bytes'].includes(key) || !args[0] || args[0].startsWith('--'))
+    if (key === '--offline') { opt.offline = true; continue; }
+    if (key === '--update') { opt.check = opt.update = true; continue; }
+    if (!['--output', '--quality', '--max-bytes'].includes(key) || !args[0] || args[0].startsWith('--'))
       throw Error(usage);
     opt[key.slice(2)] = args.shift();
   }
-  if (!Object.hasOwn(targets, opt.quality)) throw Error(usage);
+  if ((opt.offline && opt.update) || !Object.hasOwn(targets, opt.quality)) throw Error(usage);
   if (opt['max-bytes'] !== undefined) {
     opt.limit = Number(opt['max-bytes']);
     if (!Number.isSafeInteger(opt.limit) || opt.limit < 1) throw Error(usage);
@@ -29,24 +31,6 @@ function options(args) {
   if (opt.check ? (opt.inputs.length || opt.output) : (!opt.output || !opt.inputs.length || opt.inputs.includes('')))
     throw Error(usage);
   return opt;
-}
-
-function application(explicit) {
-  const win = process.platform === 'win32';
-  if (!win && process.platform !== 'darwin') throw Error('Shanya requires a local macOS or Windows desktop.');
-  const name = win ? '闪压-图片压缩.exe' : 'CardCompressor';
-  const defaults = win ? [path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'),
-    'Programs', 'Shanya', name)] : ['/Applications', path.join(os.homedir(), 'Applications')]
-      .map(dir => path.join(dir, '闪压-图片压缩.app', 'Contents', 'MacOS', name));
-  for (const file of explicit ? [explicit] : defaults) {
-    if (!path.isAbsolute(file) || path.basename(file) !== name || (win && file.startsWith('\\\\'))) continue;
-    try {
-      if (!fs.lstatSync(file).isFile()) continue;
-      fs.accessSync(file, fs.constants.X_OK);
-      return fs.realpathSync.native(file);
-    } catch { /* Try the next standard installation. */ }
-  }
-  throw Error('Shanya desktop 1.3.70+ was not found. Use --app with the trusted absolute path to ' + name + '.');
 }
 
 // Read container headers only. Do not flatten animated images to their first frame.
@@ -128,23 +112,17 @@ function publish(source, destination) {
   }
 }
 
-function compress(job, app, opt, root) {
+function compress(job, engine, dir, opt, root) {
   const {input, relative, format, before} = job;
   const stage = fs.mkdtempSync(path.join(root, '.stage-'));
   try {
-    const run = spawnSync(app, ['--compress', format, '--quality', opt.quality, stage, input],
-      {cwd:path.dirname(app), windowsHide:true, timeout:600000, encoding:'utf8', stdio:['ignore', 'ignore', 'pipe']});
-    if (run.error) throw run.error;
-    if (run.status !== 0)
-      throw Error('Shanya exited with ' + (run.signal || run.status) + ' ' + run.stderr.trim().slice(0, 350));
+    runJob(engine, dir, job, stage, opt.quality);
     const exports = exportsIn(stage);
-    // macOS preserves a PDF without writing a copy if optimization cannot reduce its size.
-    if (exports.length !== 1 && !(process.platform === 'darwin' && format === 'pdf' && !exports.length))
-      throw Error('Expected one same-format file from Shanya');
+    if (exports.length !== 1) throw Error('Expected one same-format file from Shanya');
     const [file] = exports;
-    if (file && (formats.get(path.extname(file).toLowerCase()) !== format || inspect(file, format) === 'animated'))
+    if (formats.get(path.extname(file).toLowerCase()) !== format || inspect(file, format) === 'animated')
       throw Error('Unexpected output format');
-    const after = file ? Math.min(before, fs.statSync(file).size) : before;
+    const after = Math.min(before, fs.statSync(file).size);
     const output = after < before ? publish(file, path.join(root, relative)) : null;
     const target = targets[opt.quality][format];
     return {input, format, status:output ? 'compressed' : 'unchanged', output, before, after,
@@ -156,18 +134,23 @@ function compress(job, app, opt, root) {
 
 function percent(before, after) { return before ? Number((100 * (before - after) / before).toFixed(2)) : 0; }
 
-function main(opt) {
-  const app = application(opt.app);
-  if (opt.check) return {app, platform:process.platform, node:process.version};
+async function main(opt, work) {
   const results = [];
   const jobs = collect(opt.inputs, results);
+  const engine = await prepare(work, opt, opt.check || jobs.some(j => j.format !== 'pdf'),
+    opt.check || jobs.some(j => j.format === 'pdf'));
+  const {worker, policy, ...runtime} = engine;
+  if (opt.check) {
+    if (opt.update && runtime.update === 'unavailable') process.exitCode = 1;
+    return runtime;
+  }
   let root = null;
   if (jobs.length) {
     const dir = path.resolve(opt.output);
     fs.mkdirSync(dir, {recursive:true});
     root = fs.mkdtempSync(path.join(dir, 'Shanya-'));
     for (const job of jobs) {
-      try { results.push(compress(job, app, opt, root)); }
+      try { results.push(compress(job, engine, work, opt, root)); }
       catch (error) { results.push({input:job.input, status:'error', reason:error.message}); }
     }
     if (!fs.readdirSync(root).length) { fs.rmdirSync(root); root = null; }
@@ -183,11 +166,16 @@ function main(opt) {
   }
   summary.savedPercent = percent(summary.before, summary.after);
   if (summary.error || !jobs.length) process.exitCode = 1;
-  return {quality:opt.quality, maxBytes:opt.limit ?? null, outputDirectory:root, summary, results};
+  return {runtime, quality:opt.quality, maxBytes:opt.limit ?? null, outputDirectory:root, summary, results};
 }
 
 // Keep stdout as a single JSON document, including when a Windows host captures it via a pipe.
 let report;
-try { report = main(options(process.argv.slice(2))); }
+try {
+  const opt = options(process.argv.slice(2));
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ShanyaCodex-'));
+  try { report = await main(opt, work); }
+  finally { fs.rmSync(work, {recursive:true, force:true, maxRetries:3}); }
+}
 catch (error) { report = {error:error.message}; process.exitCode = 2; }
 fs.writeFileSync(1, JSON.stringify(report) + '\n');

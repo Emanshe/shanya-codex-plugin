@@ -1,21 +1,32 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "shanya",
-  "version": "1.0.0",
-  "description": "Compress local PNG, JPEG, WebP and PDF files with Shanya and compare file sizes.",
-  "author": { "name": "Eman" },
-  "homepage": "https://github.com/Emanshe/shanya-image-compressor",
-  "keywords": ["闪压", "图片压缩", "PDF 压缩", "image compression", "png", "jpeg", "webp", "pdf"],
+  "version": "1.1.0",
+  "description": "Standalone, on-device compression for PNG, JPEG, WebP and PDF files with bundled Shanya engines.",
+  "author": {
+    "name": "Eman"
+  },
+  "homepage": "https://github.com/Emanshe/shanya-codex-plugin",
+  "keywords": [
+    "闪压",
+    "图片压缩",
+    "PDF 压缩",
+    "image compression",
+    "png",
+    "jpeg",
+    "webp",
+    "pdf"
+  ],
   "extensions": {
     "com.openai": {
       "requires_local_executor": true,
       "interface": {
         "displayName": "Shanya 闪压",
         "shortDescription": "Compress images and PDFs",
-        "longDescription": "Shrink local PNG, JPEG, static WebP and PDF files, individually or by folder. Each smaller file goes into a new folder in its original format. See actual savings and which files missed your size limit. Originals stay in place. Requires Shanya desktop 1.3.70 or later on macOS or Windows, and Node.js 18 or later. The helper sends no files to a compression service.",
+        "longDescription": "Compress static PNG, JPEG, WebP and individual PDF files locally with bundled engines. Save only smaller copies, preserve originals and check size limits. Works offline without a separate Shanya app. Requires macOS 13+ or Windows 10+ x64 and Node.js 18+. Automatic image engine checks download signed updates without uploading your files. Use offline mode to skip network requests.",
         "developerName": "Eman",
         "category": "Productivity",
-        "websiteURL": "https://github.com/Emanshe/shanya-image-compressor",
+        "websiteURL": "https://github.com/Emanshe/shanya-codex-plugin",
         "brandColor": "#507600",
         "brandColorDark": "#BCF837",
         "logo": "./assets/shanya.png",
@@ -27,11 +38,11 @@
         ]
       },
       "publication": {
-        "release_notes": "Local same-format compression for still images and individual PDFs, with per-file size checks.",
+        "release_notes": "独立版内置 macOS 和 Windows 压缩引擎与 PDF 工具。首次使用即可离线压缩，无需安装闪压桌面版。支持签名引擎更新。",
         "translations": {
           "zh-CN": {
             "subtitle": "在本机批量压缩图片和 PDF",
-            "description": "用闪压逐个压缩 PNG、JPEG、静态 WebP 和 PDF，也可以处理整个文件夹。只把变小的文件按原格式另存，保留原件，并列出节省的空间及未达到大小要求的文件。需要 macOS 或 Windows 版闪压 1.3.70 及以上版本和 Node.js 18 及以上版本。压缩脚本不会把文件上传到压缩服务。"
+            "description": "插件自带双端压缩引擎，无需安装闪压桌面版。可离线批量压缩静态 PNG、JPEG、WebP 和单份 PDF。只另存变小的同格式副本，保留原件，并报告节省的空间和超限文件。支持 macOS 13 及以上版本和 Windows 10/11 x64，需要 Node.js 18 或以上版本。图片引擎默认自动检查签名更新，离线模式跳过联网。"
           }
         }
       }
