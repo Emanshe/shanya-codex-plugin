@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shanya 闪压"
+  short_description: "Compress images and PDFs locally with Shanya"
+  default_prompt: "Use $compress-files to shrink these local images and PDFs and report the savings."
