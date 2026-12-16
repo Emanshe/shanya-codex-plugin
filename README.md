@@ -31,13 +31,15 @@ codex plugin list --marketplace shanya-plugins --json
 
 第三方组件许可见 [NOTICES](plugins/shanya/runtime/NOTICES.txt)。
 
-已安装 1.0.0 的用户请刷新原市场并更新插件，确认版本至少为 1.1.0 后新建会话。
+更新插件本体（包括 PDF 工具）时，请刷新 GitHub 市场并安装新版，然后新建会话。插件列表会显示当前安装的版本。
 
 ```sh
 codex plugin marketplace upgrade shanya-plugins
 codex plugin add shanya@shanya-plugins
 codex plugin list --marketplace shanya-plugins --json
 ```
+
+通过本地 ZIP 安装的用户可以下载新版 ZIP，解压到原来注册的市场目录，再运行 `codex plugin add shanya@shanya-local`。
 
 ## 卸载
 

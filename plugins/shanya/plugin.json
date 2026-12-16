@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "shanya",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Standalone, on-device compression for PNG, JPEG, WebP and PDF files with bundled Shanya engines.",
   "author": {
     "name": "Eman"
@@ -38,7 +38,7 @@
         ]
       },
       "publication": {
-        "release_notes": "独立版内置 macOS 和 Windows 压缩引擎与 PDF 工具。首次使用即可离线压缩，无需安装闪压桌面版。支持签名引擎更新。",
+        "release_notes": "macOS 和 Windows 均内置压缩引擎修订 10，首次离线使用即可压缩图片。支持在线校验和更新签名引擎。",
         "translations": {
           "zh-CN": {
             "subtitle": "在本机批量压缩图片和 PDF",
